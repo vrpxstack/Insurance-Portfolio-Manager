@@ -1,0 +1,31 @@
+# Python environments and caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Local application data (never commit real policy information)
+Data/**
+!Data/.keep
+!Data/Policies/
+!Data/Policies/.keep
+!Data/Backups/
+!Data/Backups/.keep
+Data/insurance.db
+Data/*.db
+Data/*.sqlite
+Data/*.sqlite3
+Data/Policies/*
+Data/Backups/*
+
+# Generated exports and local backups
+Exports/**
+!Exports/.keep
+*.zip
+*.bak
+*.log
+
+# Local secrets/configuration
+.env
+.env.*
+!.env.example
