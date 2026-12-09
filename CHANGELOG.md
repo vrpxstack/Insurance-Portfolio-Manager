@@ -2,6 +2,19 @@
 
 All notable project changes are documented here.
 
+## [v0.2.0] — Data, documents and recovery
+
+### Added
+- Per-user application data directory, first-run copy migration from v0.1.0, and configurable external storage location.
+- Streaming multi-file uploads with a 50 MB per-file limit; PDF/image preview and download for other types.
+- Safeguarded permanent policy deletion that also removes linked document records and files.
+- SQLite snapshot backups and staged restore with archive path, database integrity, foreign-key, and document-reference validation.
+- Pre-restore safety ZIPs stored separately from the selected data directory.
+
+### Preserved
+- Policy creation/editing, categories, search, dashboard, renewal reminders, Excel export, and archive/unarchive.
+- Existing v0.1.0 database and document paths are supported during migration and restore.
+
 ## [v0.1.0] — Initial prototype
 
 ### Added

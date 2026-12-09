@@ -1,59 +1,47 @@
-# Insurance Portfolio Manager — v0.1.0
+# Insurance Portfolio Manager — v0.2.0
 
 A locally hosted, browser-based application for maintaining an insurance policy register, recording coverage and exclusions, tracking renewals, and managing policy documents.
 
-> **Prototype notice:** v0.1.0 is an early prototype for local testing. It is not a production-ready insurance management system. Use synthetic test data until the application and its backup/restore workflow have been fully validated.
+> **Prototype notice:** Use synthetic data until you have confirmed the backup and restore workflow on your computer. The application has no authentication and is intended only for local, single-computer use.
 
-## Features in v0.1.0
+## Features
 
 - Dashboard with policy counts, premium overview, expiry status and upcoming renewal reminders.
 - Insurance category navigation and searchable policy register.
-- Manual policy creation and editing.
-- Structured fields for coverage, exclusions, deductibles, sub-limits, warranties and special clauses.
-- Policy archive and unarchive (restore to active register).
-- Policy document upload, document listing, PDF preview and document deletion.
+- Manual policy creation and editing, with structured coverage and policy terms.
+- Policy archive/unarchive and permanent deletion with attached document cleanup.
+- Multiple document upload, file listing, PDF and image preview, and download for other formats.
 - Excel export of non-archived policy records.
-- ZIP backup and restore endpoints exposed through the application interface.
-- Local SQLite storage and ordinary folder-based document storage.
+- ZIP backup and staged restore with integrity checks and a pre-restore safety copy.
+- Per-user data storage, with an option to copy data to an external directory.
 
-**Known limitations:** v0.1.0 does not provide a permanent-delete action for policy records. Archive/unarchive is available instead. During initial user testing, the Upload Document control was not visible to the tester despite being present in the source UI; this should be retested and corrected as part of the next release. The restore workflow also needs further end-to-end validation with representative test data.
-
-## Requirements
+## Requirements and startup
 
 - Windows 10 or Windows 11
-- Python 3.10 or newer, with the Python launcher (`py`) available
+- Python 3.10 or newer, available through `py -3` or `python`
 - Internet access on first launch to install the Python packages
 
-## Run locally
+Double-click `run.bat`, then open `http://127.0.0.1:8000` if it does not open automatically. Keep the command window open while using the application. The server binds to `127.0.0.1` only.
 
-1. Download and extract the project ZIP to a normal writable folder (not `Program Files`).
-2. Double-click `run.bat`.
-3. On first launch, the launcher creates a virtual environment and installs dependencies.
-4. Open `http://127.0.0.1:8000` in a browser if it does not open automatically.
-5. Keep the command window open while using the application. Close it to stop the server.
+## Data location and migration
 
-The server binds to `127.0.0.1` only. It is intended for use on the local computer and is not configured for network access.
+New installs store application data under `%LOCALAPPDATA%\InsurancePortfolioManager\Data` (normally `C:\Users\<you>\AppData\Local\InsurancePortfolioManager\Data`). The data directory contains the SQLite database, policy documents, backups, and exports.
 
-## Local data locations
+If v0.1.0 data exists in the project’s `Data` folder and no database exists at the new default location, startup copies it to the new location. The original project `Data` folder is retained as a fallback. Use **Data location** in the application to copy data to an empty folder on another local or network drive. The application refuses to overwrite a non-empty destination. You can also set `INSURANCE_PORTFOLIO_DATA_DIR` before launch; this environment setting takes precedence and disables the in-app location change.
 
-The application creates these locations at runtime:
+The separate application setting is stored in `%LOCALAPPDATA%\InsurancePortfolioManager\settings.json`. Keep the selected data directory secure: it may contain confidential policy, financial, and personal information. Do not commit it or its contents to source control.
 
-- `Data/insurance.db` — policy records and the document index
-- `Data/Policies/<Category>/<Policy ID>/` — uploaded policy and supporting documents
-- `Data/Backups/` — generated backup ZIP files
-- `Exports/` — generated or future export files
+## Documents
 
-The `Data` folder may contain confidential insurance, financial and personal information. **Do not commit the `Data` folder, policy documents, database files, backups, exports or real company information to GitHub.** The repository `.gitignore` excludes these local files by default. Keep independent backups in a secure location.
+Upload one or more files from a policy’s detail window. Each file is streamed to storage and limited to 50 MB. PDF and common raster image files (PNG, JPEG, GIF, WebP) can be previewed in the detail viewer; other formats are downloaded. Deleting a document removes its index entry and stored file. Permanently deleting a policy also removes its attached documents and folder.
 
 ## Backup and restore
 
-Use **Backup** to download a ZIP created by the application. Use **Restore** to select a ZIP backup generated by this application. The restore implementation creates a pre-restore safety backup and validates the archive before applying it.
+Use **Backup** to download a ZIP containing a consistent SQLite snapshot and policy documents. **Restore** accepts ZIPs produced by this application, checks archive paths, verifies SQLite integrity and policy/document references, stages the replacement, and swaps it into place after validation. The existing local backup history is retained. A separate pre-restore ZIP is kept under `%LOCALAPPDATA%\InsurancePortfolioManager\PreRestoreBackups`.
 
-The restore process has not yet been fully validated through the browser with a delete-and-restore test cycle. Test it only with disposable sample records before relying on it for business data. Do not interrupt the application during restore.
+Restore replaces the current policies and documents with the contents of the selected backup. Try the workflow with disposable sample data before relying on it for business records. Do not interrupt the application during restore.
 
 ## Development
-
-Install dependencies in a virtual environment:
 
 ```bash
 py -3 -m venv .venv
@@ -64,13 +52,6 @@ uvicorn app:app --host 127.0.0.1 --port 8000
 
 ## Security and scope
 
-- This application currently has no user authentication or role-based access control.
-- It is designed for local single-computer use; do not expose it to a company network or the public internet.
-- Do not store passwords, API keys or other secrets in source files or commit them to GitHub.
-- PDF files can be previewed in the browser's built-in viewer. Other file types may be stored but are not previewed in the embedded viewer.
-- Policy extraction/OCR, claims management, automated email reminders and multi-user deployment are not included in v0.1.0.
-
-## Troubleshooting
-
-- If `py -3` is not recognised, install Python 3.10+ and enable the Python launcher.
-- If port 8000 is already in use, stop the other process or change the port in `run.bat` and use the corresponding browser URL.
+- There is no user authentication or role-based access control. Do not expose the server to a company network or the public internet.
+- Permanent policy deletion cannot be undone; create a backup first if a record may be needed later.
+- OCR, policy extraction, claims management, multi-user deployment, and automated email reminders are not included.

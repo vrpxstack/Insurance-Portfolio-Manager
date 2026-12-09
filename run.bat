@@ -5,9 +5,13 @@ if not exist ".venv\Scripts\python.exe" (
   echo Creating local Python environment...
   py -3 -m venv .venv
   if errorlevel 1 (
-    echo Python 3 was not found. Install Python 3.10 or newer and try again.
-    pause
-    exit /b 1
+    echo Python Launcher could not find Python 3. Trying the python command...
+    python -m venv .venv
+    if errorlevel 1 (
+      echo Python 3 was not found. Install Python 3.10 or newer and try again.
+      pause
+      exit /b 1
+    )
   )
 )
 echo Installing or checking required packages...

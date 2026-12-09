@@ -33,7 +33,12 @@ async function init(){
   $("backupBtn").onclick=downloadBackup;
   $("restoreFile").onchange=restoreBackup;
   $("docUpload").onchange=uploadDoc;
+  $("uploadDocBtn").onclick=()=>$("docUpload").click();
   $("archiveBtn").onclick=archiveCurrent;
+  $("deletePolicyBtn").onclick=deleteCurrent;
+  $("dataDirBtn").onclick=openDataDir;
+  $("closeDataDir").onclick=$("cancelDataDir").onclick=closeDataDir;
+  $("saveDataDir").onclick=saveDataDir;
   $("editFromDetail").onclick=()=>{closeDetail();openForm(currentPolicy)};
   document.querySelectorAll(".detail-tab").forEach(b=>b.onclick=()=>switchDetailTab(b.dataset.tab));
   await loadDashboard();
@@ -122,22 +127,38 @@ function switchDetailTab(tab){
 function closeDetail(){$("detailModal").classList.add("hidden");$("pdfFrame").src="about:blank";$("pdfEmpty").style.display="flex"}
 async function loadDocuments(){
   currentDocs=await api(`/api/policies/${currentPolicy.id}/documents`);
-  $("detailDocuments").innerHTML=currentDocs.length?currentDocs.map(d=>`<div class="doc-row"><div><b>${esc(d.filename)}</b><small>${esc(d.document_type)} · ${fmtDate((d.uploaded_at||"").slice(0,10))}</small></div><div class="doc-actions"><button class="mini-btn" onclick="viewDoc(${d.id},'${esc(d.filename).replace(/'/g,"\\'")}')">View</button><button class="mini-btn" onclick="removeDoc(${d.id})">Delete</button></div></div>`).join(""):'<div class="empty">No documents uploaded yet. Use “Upload document” to attach the policy PDF and supporting files.</div>';
+  $("detailDocuments").innerHTML=currentDocs.length?currentDocs.map(d=>{const canPreview=/\.(pdf|png|jpe?g|gif|webp)$/i.test(d.filename);return `<div class="doc-row"><div><b>${esc(d.filename)}</b><small>${esc(d.document_type)} · ${fmtDate((d.uploaded_at||"").slice(0,10))}</small></div><div class="doc-actions"><button class="mini-btn" onclick="viewDoc(${d.id},'${esc(d.filename).replace(/'/g,"\\'")}')">${canPreview?"View":"Download"}</button><button class="mini-btn" onclick="removeDoc(${d.id})">Delete</button></div></div>`}).join(""):'<div class="empty">No documents uploaded yet. Use “Upload document” to attach the policy PDF and supporting files.</div>';
 }
 function viewDoc(id,name){
-  if(!name.toLowerCase().endsWith(".pdf")){toast("Only PDF files can be previewed in the viewer.");return}
+  if(!/\.(pdf|png|jpe?g|gif|webp)$/i.test(name)){window.open(`/api/documents/${id}/view?download=1`,"_blank","noopener");return}
   $("pdfFrame").src=`/api/documents/${id}/view`; $("pdfFilename").textContent=name;$("pdfEmpty").style.display="none";
 }
 async function uploadDoc(e){
-  const file=e.target.files[0];e.target.value="";if(!file||!currentPolicy)return;
-  const fd=new FormData();fd.append("file",file);fd.append("document_type",file.name.toLowerCase().includes("endorsement")?"Endorsement":file.name.toLowerCase().includes("receipt")?"Premium receipt":file.name.toLowerCase().includes("policy")?"Policy document":"Supporting document");
-  try{await api(`/api/policies/${currentPolicy.id}/documents`,{method:"POST",body:fd});toast("Document uploaded");switchDetailTab("documents");await loadDocuments()}catch(err){toast(err.message)}
+  const files=[...e.target.files];e.target.value="";if(!files.length||!currentPolicy)return;
+  try{for(let i=0;i<files.length;i++){const file=files[i];$("uploadStatus").textContent=`Uploading ${i+1} of ${files.length}: ${file.name}`;const fd=new FormData();fd.append("file",file);fd.append("document_type",file.name.toLowerCase().includes("endorsement")?"Endorsement":file.name.toLowerCase().includes("receipt")?"Premium receipt":file.name.toLowerCase().includes("policy")?"Policy document":"Supporting document");await api(`/api/policies/${currentPolicy.id}/documents`,{method:"POST",body:fd})}toast(files.length===1?"Document uploaded":`${files.length} documents uploaded`);switchDetailTab("documents");await loadDocuments()}catch(err){toast(err.message)}finally{$("uploadStatus").textContent=""}
 }
 async function removeDoc(id){if(!confirm("Delete this document from the application and its storage folder?"))return;try{await api(`/api/documents/${id}`,{method:"DELETE"});await loadDocuments();$("pdfFrame").src="about:blank";$("pdfEmpty").style.display="flex";toast("Document deleted")}catch(e){toast(e.message)}}
 async function archiveCurrent(){
   const archived=!!currentPolicy.archived;
   if(!confirm(archived?"Restore this policy to the active register?":"Archive this policy? Its documents will be retained."))return;
   try{await api(`/api/policies/${currentPolicy.id}/${archived?"unarchive":"archive"}`,{method:"POST"});closeDetail();toast(archived?"Policy restored":"Policy archived");await loadDashboard();await loadPolicies(window.currentCategory||"")}catch(e){toast(e.message)}
+}
+async function deleteCurrent(){
+  if(!currentPolicy)return;
+  const identity=`${currentPolicy.policy_number} (${currentPolicy.category})`;
+  if(!confirm(`Permanently delete policy ${identity} and all attached documents? This cannot be undone. Create a backup first if you may need this record later.`))return;
+  const code=currentPolicy.internal_id||currentPolicy.policy_number;
+  if(prompt(`Type ${code} to confirm permanent deletion:`)!==code){toast("Deletion cancelled: confirmation did not match.");return}
+  try{await api(`/api/policies/${currentPolicy.id}`,{method:"DELETE"});closeDetail();toast("Policy and attached documents permanently deleted");await loadDashboard();await loadPolicies(window.currentCategory||"")}catch(e){toast(e.message)}
+}
+async function openDataDir(){
+  try{const d=await api("/api/settings/data-directory");$("dataDirPath").value=d.path;$("dataDirCurrent").textContent=`Current location: ${d.path}`;$("dataDirPath").disabled=!d.configurable;$("saveDataDir").disabled=!d.configurable;$("dataDirModal").classList.remove("hidden")}catch(e){toast(e.message)}
+}
+function closeDataDir(){$("dataDirModal").classList.add("hidden")}
+async function saveDataDir(){
+  const path=$("dataDirPath").value.trim();if(!path)return toast("Enter a folder path.");
+  if(!confirm(`Copy all current application data to ${path} and use it from now on? Existing files at the current location will be retained.`))return;
+  try{const result=await api("/api/settings/data-directory",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({path})});toast(result.message);closeDataDir();setTimeout(()=>location.reload(),900)}catch(e){toast(e.message)}
 }
 async function downloadBackup(){
   try{const r=await fetch("/api/backup");if(!r.ok)throw new Error("Backup failed");const b=await r.blob();const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="Insurance_Portfolio_Backup.zip";a.click();URL.revokeObjectURL(a.href);toast("Backup created")}catch(e){toast(e.message)}
