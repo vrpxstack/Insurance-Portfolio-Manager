@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Insurance Portfolio Manager</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar">
+    <div class="brand"><div class="brand-mark">IP</div><div><b>Insurance Portfolio</b><small>MANAGEMENT SYSTEM</small></div></div>
+    <button class="nav active" data-page="dashboard"><span>▦</span> Dashboard</button>
+    <button class="nav" data-page="policies"><span>▤</span> All Policies</button>
+    <div class="nav-label">POLICY CATEGORIES</div>
+    <div id="categoryNav"></div>
+    <div class="sidebar-bottom"><div class="local-dot"></div><span>Running locally on this computer</span></div>
+  </aside>
+  <main class="main">
+    <header class="topbar"><div><div class="eyebrow">COMPANY INSURANCE</div><h1 id="pageTitle">Dashboard</h1></div><div class="top-actions"><button class="btn light" id="backupBtn">↓ Backup</button><label class="btn light upload-label">↑ Restore<input type="file" id="restoreFile" accept=".zip" hidden></label><button class="btn primary" id="addPolicyBtn">＋ Add Policy</button></div></header>
+    <section id="dashboardPage" class="page">
+      <div class="welcome"><div><div class="eyebrow pale">PORTFOLIO OVERVIEW</div><h2>Insurance at a glance</h2><p>Monitor policy coverage, premium commitments and upcoming renewals.</p></div><div class="welcome-icon">◈</div></div>
+      <div class="stats">
+        <div class="stat-card"><span>Total policies</span><strong id="totalCount">0</strong><small>Non-archived records</small></div>
+        <div class="stat-card"><span>Active policies</span><strong id="activeCount">0</strong><small>Current coverage</small></div>
+        <div class="stat-card warning"><span>Renewals due</span><strong id="upcomingCount">0</strong><small>Within reminder window</small></div>
+        <div class="stat-card danger"><span>Expired policies</span><strong id="expiredCount">0</strong><small>Expiry date has passed</small></div>
+      </div>
+      <div class="dashboard-grid">
+        <div class="panel"><div class="panel-head"><div><h3>Upcoming renewals</h3><p>Policies approaching their expiry date</p></div><button class="text-btn" id="viewAllBtn">View all →</button></div><div id="renewalsTable"></div></div>
+        <div class="panel premium-panel"><div class="panel-head"><div><h3>Premium overview</h3><p>Total recorded premium including GST</p></div></div><div class="premium-value" id="premiumTotal">₹0.00</div><div class="premium-note">Across non-archived policy records</div><div class="premium-decoration">₹</div></div>
+      </div>
+      <div class="panel category-panel"><div class="panel-head"><div><h3>Browse by category</h3><p>Open a category to view its policy register</p></div></div><div id="categoryCards" class="category-cards"></div></div>
+    </section>
+    <section id="policiesPage" class="page hidden">
+      <div class="panel">
+        <div class="toolbar"><div class="search-wrap"><span>⌕</span><input id="searchInput" placeholder="Search policy number, insurer, insured name..."></div><select id="statusFilter"><option value="all">All statuses</option><option value="active">Active</option><option value="expired">Expired</option><option value="archived">Archived</option></select><button class="btn primary" id="addPolicyBtn2">＋ Add Policy</button></div>
+        <div class="table-wrap"><table><thead><tr><th>POLICY</th><th>CATEGORY</th><th>INSURER</th><th>SUM INSURED</th><th>POLICY PERIOD</th><th>STATUS</th><th></th></tr></thead><tbody id="policyRows"></tbody></table></div>
+        <div class="table-foot" id="policyCountLabel">0 policies</div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="modal-backdrop hidden" id="policyModal">
+<div class="modal large-modal">
+  <div class="modal-head"><div><div class="eyebrow">POLICY RECORD</div><h2 id="modalTitle">Add policy</h2></div><button class="icon-btn" id="closeModal">×</button></div>
+  <form id="policyForm">
+    <input type="hidden" id="policyId">
+    <div class="form-section"><h3>Basic information</h3><div class="form-grid">
+      <label>Policy category *<select id="category" required></select></label>
+      <label>Policy number *<input id="policy_number" required placeholder="As printed on policy"></label>
+      <label>Policy name / description<input id="policy_name" placeholder="e.g. Factory Package Policy"></label>
+      <label>Insurer<input id="insurer"></label>
+      <label>Broker / intermediary<input id="broker"></label>
+      <label>Insured name<input id="insured_name"></label>
+      <label>Insured entity<input id="insured_entity" placeholder="Company / subsidiary"></label>
+      <label>Branch / location<input id="branch"></label>
+      <label>Record status<select id="status"><option>Active</option><option>Expired</option><option>Cancelled</option><option>Pending</option></select></label>
+      <label class="full">Description<textarea id="description" rows="2"></textarea></label>
+    </div></div>
+    <div class="form-section"><h3>Policy period & renewal</h3><div class="form-grid">
+      <label>Inception date<input type="date" id="inception_date"></label>
+      <label>Expiry date<input type="date" id="expiry_date"></label>
+      <label>Renewal reminder (days)<input type="number" id="renewal_reminder_days" min="0" value="60"></label>
+      <label>Currency<select id="currency"><option>INR</option><option>USD</option><option>EUR</option><option>GBP</option><option>Other</option></select></label>
+    </div></div>
+    <div class="form-section"><h3>Financial information</h3><div class="form-grid">
+      <label>Sum insured<input type="number" step="0.01" min="0" id="sum_insured"></label>
+      <label>Basic premium<input type="number" step="0.01" min="0" id="premium"></label>
+      <label>GST<input type="number" step="0.01" min="0" id="gst"></label>
+      <label>Total premium<input type="number" step="0.01" min="0" id="total_premium"></label>
+      <label>Payment date<input type="date" id="payment_date"></label>
+      <label>Payment reference / UTR<input id="payment_reference"></label>
+    </div></div>
+    <div class="form-section"><h3>Coverage & conditions</h3><div class="form-grid">
+      <label class="full">Coverage<textarea id="coverage" rows="3" placeholder="Describe insured events, assets, locations and scope..."></textarea></label>
+      <label class="full">Exclusions<textarea id="exclusions" rows="3" placeholder="List key exclusions..."></textarea></label>
+      <label>Deductible / excess<textarea id="deductible" rows="2"></textarea></label>
+      <label>Sub-limits<textarea id="sub_limits" rows="2"></textarea></label>
+      <label>Warranties<textarea id="warranties" rows="2"></textarea></label>
+      <label>Special clauses<textarea id="special_clauses" rows="2"></textarea></label>
+      <label>Claim notification requirements<textarea id="claim_notification" rows="2"></textarea></label>
+      <label>Other conditions<textarea id="other_conditions" rows="2"></textarea></label>
+    </div><p class="hint">For important terms, record the relevant policy page or endorsement reference in the text.</p></div>
+    <div class="modal-actions"><button type="button" class="btn light" id="cancelModal">Cancel</button><button type="submit" class="btn primary">Save policy</button></div>
+  </form>
+</div></div>
+
+<div class="modal-backdrop hidden" id="detailModal">
+<div class="modal detail-modal">
+  <div class="modal-head"><div><div class="eyebrow" id="detailCategory">POLICY DETAILS</div><h2 id="detailTitle">Policy</h2><div class="muted" id="detailNumber"></div></div><button class="icon-btn" id="closeDetail">×</button></div>
+  <div class="detail-layout">
+    <div class="detail-main">
+      <div class="detail-summary" id="detailSummary"></div>
+      <div class="detail-tabs"><button class="detail-tab active" data-tab="overview">Overview</button><button class="detail-tab" data-tab="terms">Coverage & terms</button><button class="detail-tab" data-tab="documents">Documents</button></div>
+      <div id="detailOverview" class="detail-content"></div>
+      <div id="detailTerms" class="detail-content hidden"></div>
+      <div id="detailDocuments" class="detail-content hidden"></div>
+    </div>
+    <aside class="pdf-pane"><div class="pdf-head"><b>Document viewer</b><span id="pdfFilename">Select a PDF</span></div><iframe id="pdfFrame" title="Policy PDF viewer"></iframe><div class="pdf-empty" id="pdfEmpty"><div>▤</div><b>Policy document viewer</b><span>Choose a PDF from the Documents tab.</span></div></aside>
+  </div>
+  <div class="detail-footer"><button class="btn light" id="archiveBtn">Archive policy</button><button class="btn light" id="editFromDetail">Edit policy</button><label class="btn light upload-label">＋ Upload document<input type="file" id="docUpload" hidden></label></div>
+</div></div>
+<div class="toast" id="toast"></div>
+<script src="/static/app.js"></script>
+</body></html>
