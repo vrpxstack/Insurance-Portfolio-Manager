@@ -1,4 +1,4 @@
-# Insurance Portfolio Manager — v0.2.0
+# Insurance Portfolio Manager — v0.2.1
 
 A locally hosted, browser-based application for maintaining an insurance policy register, recording coverage and exclusions, tracking renewals, and managing policy documents.
 
@@ -9,11 +9,13 @@ A locally hosted, browser-based application for maintaining an insurance policy 
 - Dashboard with policy counts, premium overview, expiry status and upcoming renewal reminders.
 - Insurance category navigation and searchable policy register.
 - Manual policy creation and editing, with structured coverage and policy terms.
+- Select and attach policy PDFs directly while creating a new policy.
 - Policy archive/unarchive and permanent deletion with attached document cleanup.
 - Multiple document upload, file listing, PDF and image preview, and download for other formats.
 - Excel export of non-archived policy records.
 - ZIP backup and staged restore with integrity checks and a pre-restore safety copy.
 - Per-user data storage, with an option to copy data to an external directory.
+- Dark/light theme adapted from the 2909.in shared design system.
 
 ## Requirements and startup
 

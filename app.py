@@ -68,7 +68,7 @@ CATEGORIES = [
     "Engineering Insurance", "Other Insurance"
 ]
 
-app = FastAPI(title="Insurance Portfolio Manager", version="0.2.0")
+app = FastAPI(title="Insurance Portfolio Manager", version="0.2.1")
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 
 @contextmanager
@@ -654,4 +654,4 @@ async def restore_backup(file: UploadFile = File(...)):
 
 @app.get("/api/health")
 def health():
-    return {"ok": True, "version": "0.2.0"}
+    return {"ok": True, "version": "0.2.1"}

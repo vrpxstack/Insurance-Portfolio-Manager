@@ -2,6 +2,15 @@
 
 All notable project changes are documented here.
 
+## [v0.2.1] — Policy upload and visual theme
+
+### Added
+- Upload one or more policy PDFs from the new-policy form; selected files attach after the policy record is created.
+- Dark/light theme adapted from the 2909.in design system, with system preference support and a persistent theme toggle.
+
+### Improved
+- Made policy PDF upload actions prominent in the new-policy form, policy details, and Documents tab.
+
 ## [v0.2.0] — Data, documents and recovery
 
 ### Added

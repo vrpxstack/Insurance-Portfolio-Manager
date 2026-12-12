@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id);
-let categories = [], currentPolicy = null, currentDocs = [];
+let categories = [], currentPolicy = null, currentDocs = [], pendingPolicyFiles = [];
 const fields = ["category","policy_number","policy_name","insurer","broker","insured_name","insured_entity","branch","description","status","sum_insured","currency","premium","gst","total_premium","payment_date","payment_reference","inception_date","expiry_date","renewal_reminder_days","coverage","exclusions","deductible","sub_limits","warranties","special_clauses","claim_notification","other_conditions"];
 const money = (v,c="INR") => { try { return new Intl.NumberFormat("en-IN",{style:"currency",currency:c,maximumFractionDigits:2}).format(Number(v||0)); } catch { return `${c} ${Number(v||0).toLocaleString("en-IN")}`; } };
 const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -27,13 +27,15 @@ async function init(){
   $("closeModal").onclick=$("cancelModal").onclick=closeForm;
   $("closeDetail").onclick=closeDetail;
   $("policyForm").onsubmit=savePolicy;
+  $("uploadPolicyBtn").onclick=()=>$("newPolicyFileInput").click();
+  $("newPolicyFileInput").onchange=queuePolicyFiles;
   $("searchInput").oninput=()=>loadPolicies(window.currentCategory||"");
   $("statusFilter").onchange=()=>loadPolicies(window.currentCategory||"");
   $("viewAllBtn").onclick=()=>showPage("policies");
   $("backupBtn").onclick=downloadBackup;
   $("restoreFile").onchange=restoreBackup;
   $("docUpload").onchange=uploadDoc;
-  $("uploadDocBtn").onclick=()=>$("docUpload").click();
+  $("uploadDocBtn").onclick=triggerDocUpload;
   $("archiveBtn").onclick=archiveCurrent;
   $("deletePolicyBtn").onclick=deleteCurrent;
   $("dataDirBtn").onclick=openDataDir;
@@ -81,19 +83,44 @@ async function loadPolicies(category=""){
 function openForm(p=null){
   $("policyForm").reset();$("policyId").value=p?.id||"";
   $("modalTitle").textContent=p?"Edit policy":"Add policy";
+  pendingPolicyFiles=[];
+  $("uploadPolicySection").classList.toggle("hidden",!!p);
+  $("newPolicyFilesLabel").textContent="Attach a PDF now; it will be saved with this policy.";
   fields.forEach(k=>{const el=$(k);if(el)el.value=p?.[k]??(k==="status"?"Active":k==="renewal_reminder_days"?60:k==="currency"?"INR":"")});
   $("policyModal").classList.remove("hidden");
 }
-function closeForm(){$("policyModal").classList.add("hidden")}
+function closeForm(){$("policyModal").classList.add("hidden");pendingPolicyFiles=[]}
+function queuePolicyFiles(e){
+  const incoming=[...e.target.files];e.target.value="";
+  for(const file of incoming){
+    if(!pendingPolicyFiles.some(x=>x.name===file.name&&x.size===file.size&&x.lastModified===file.lastModified))pendingPolicyFiles.push(file);
+  }
+  $("newPolicyFilesLabel").textContent=pendingPolicyFiles.length?`${pendingPolicyFiles.length} PDF${pendingPolicyFiles.length===1?"":"s"} selected: ${pendingPolicyFiles.map(x=>x.name).join(", ")}`:"No PDF selected yet.";
+}
 async function savePolicy(e){
   e.preventDefault();const payload={};
   fields.forEach(k=>{const el=$(k);payload[k]=el.value;if(["sum_insured","premium","gst","total_premium","renewal_reminder_days"].includes(k))payload[k]=el.value===""?0:Number(el.value)});
+  const id=$("policyId").value;
+  const files=id?[]:[...pendingPolicyFiles];
+  const saveButton=$("savePolicyBtn");saveButton.disabled=true;
+  let p;
   try{
-    const id=$("policyId").value;
-    const p=await api(id?`/api/policies/${id}`:"/api/policies",{method:id?"PUT":"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
-    closeForm();toast(id?"Policy updated":"Policy created");await loadDashboard();await loadPolicies(window.currentCategory||"");
-    if(id&&currentPolicy?.id===p.id)openDetail(p.id);
-  }catch(err){toast(err.message)}
+    p=await api(id?`/api/policies/${id}`:"/api/policies",{method:id?"PUT":"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+  }catch(err){saveButton.disabled=false;toast(err.message);return}
+
+  let uploadError=null;
+  if(files.length){
+    $("newPolicyFilesLabel").textContent=`Saving policy and uploading ${files.length} PDF${files.length===1?"":"s"}…`;
+    try{for(const file of files)await attachDocument(p.id,file,"Policy document")}
+    catch(err){uploadError=err}
+  }
+  closeForm();saveButton.disabled=false;
+  await loadDashboard();await loadPolicies(window.currentCategory||"");
+  if(id){toast("Policy updated");if(currentPolicy?.id===p.id)openDetail(p.id)}
+  else if(files.length){
+    await openDetail(p.id);switchDetailTab("documents");
+    toast(uploadError?`Policy saved; PDF upload failed: ${uploadError.message}`:"Policy created with PDF attached");
+  }else toast("Policy created");
 }
 async function openDetail(id){
   currentPolicy=await api(`/api/policies?q=${encodeURIComponent("")}`);
@@ -127,15 +154,22 @@ function switchDetailTab(tab){
 function closeDetail(){$("detailModal").classList.add("hidden");$("pdfFrame").src="about:blank";$("pdfEmpty").style.display="flex"}
 async function loadDocuments(){
   currentDocs=await api(`/api/policies/${currentPolicy.id}/documents`);
-  $("detailDocuments").innerHTML=currentDocs.length?currentDocs.map(d=>{const canPreview=/\.(pdf|png|jpe?g|gif|webp)$/i.test(d.filename);return `<div class="doc-row"><div><b>${esc(d.filename)}</b><small>${esc(d.document_type)} · ${fmtDate((d.uploaded_at||"").slice(0,10))}</small></div><div class="doc-actions"><button class="mini-btn" onclick="viewDoc(${d.id},'${esc(d.filename).replace(/'/g,"\\'")}')">${canPreview?"View":"Download"}</button><button class="mini-btn" onclick="removeDoc(${d.id})">Delete</button></div></div>`}).join(""):'<div class="empty">No documents uploaded yet. Use “Upload document” to attach the policy PDF and supporting files.</div>';
+  const rows=currentDocs.length?currentDocs.map(d=>{const canPreview=/\.(pdf|png|jpe?g|gif|webp)$/i.test(d.filename);return `<div class="doc-row"><div><b>${esc(d.filename)}</b><small>${esc(d.document_type)} · ${fmtDate((d.uploaded_at||"").slice(0,10))}</small></div><div class="doc-actions"><button class="mini-btn" onclick="viewDoc(${d.id},'${esc(d.filename).replace(/'/g,"\\'")}')">${canPreview?"View":"Download"}</button><button class="mini-btn" onclick="removeDoc(${d.id})">Delete</button></div></div>`}).join(""):'<div class="empty">No documents uploaded yet. Add the policy PDF or supporting files here.</div>';
+  $("detailDocuments").innerHTML=`<div class="document-heading"><div><h3>Policy documents</h3><p>Upload the policy PDF and supporting files.</p></div><button type="button" class="btn primary upload-document-action" id="uploadDocTabBtn">＋ Upload policy PDF</button></div>${rows}`;
+  $("uploadDocTabBtn").onclick=triggerDocUpload;
 }
+function triggerDocUpload(){$("docUpload").click()}
 function viewDoc(id,name){
   if(!/\.(pdf|png|jpe?g|gif|webp)$/i.test(name)){window.open(`/api/documents/${id}/view?download=1`,"_blank","noopener");return}
   $("pdfFrame").src=`/api/documents/${id}/view`; $("pdfFilename").textContent=name;$("pdfEmpty").style.display="none";
 }
 async function uploadDoc(e){
   const files=[...e.target.files];e.target.value="";if(!files.length||!currentPolicy)return;
-  try{for(let i=0;i<files.length;i++){const file=files[i];$("uploadStatus").textContent=`Uploading ${i+1} of ${files.length}: ${file.name}`;const fd=new FormData();fd.append("file",file);fd.append("document_type",file.name.toLowerCase().includes("endorsement")?"Endorsement":file.name.toLowerCase().includes("receipt")?"Premium receipt":file.name.toLowerCase().includes("policy")?"Policy document":"Supporting document");await api(`/api/policies/${currentPolicy.id}/documents`,{method:"POST",body:fd})}toast(files.length===1?"Document uploaded":`${files.length} documents uploaded`);switchDetailTab("documents");await loadDocuments()}catch(err){toast(err.message)}finally{$("uploadStatus").textContent=""}
+  try{for(let i=0;i<files.length;i++){const file=files[i];$("uploadStatus").textContent=`Uploading ${i+1} of ${files.length}: ${file.name}`;const type=file.name.toLowerCase().includes("endorsement")?"Endorsement":file.name.toLowerCase().includes("receipt")?"Premium receipt":file.name.toLowerCase().includes("policy")?"Policy document":"Supporting document";await attachDocument(currentPolicy.id,file,type)}toast(files.length===1?"Document uploaded":`${files.length} documents uploaded`);switchDetailTab("documents");await loadDocuments()}catch(err){toast(err.message)}finally{$("uploadStatus").textContent=""}
+}
+async function attachDocument(policyId,file,documentType){
+  const fd=new FormData();fd.append("file",file);fd.append("document_type",documentType);
+  return api(`/api/policies/${policyId}/documents`,{method:"POST",body:fd});
 }
 async function removeDoc(id){if(!confirm("Delete this document from the application and its storage folder?"))return;try{await api(`/api/documents/${id}`,{method:"DELETE"});await loadDocuments();$("pdfFrame").src="about:blank";$("pdfEmpty").style.display="flex";toast("Document deleted")}catch(e){toast(e.message)}}
 async function archiveCurrent(){
