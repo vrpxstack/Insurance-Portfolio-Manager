@@ -132,6 +132,7 @@ tbody tr:hover { background: var(--accent-gold-bg); }
 .document-heading p { color: var(--text-muted); }
 .danger-btn { background: rgba(239,68,68,.1); border-color: rgba(239,68,68,.3); color: #f87171; }
 .danger-btn:hover { background: rgba(239,68,68,.18); }
+.detail-head-actions .danger-btn { color: #f87171; }
 .toast { background: var(--surface); border: 1px solid var(--surface-border); color: var(--text-main); }
 
 @media (max-width: 720px) {

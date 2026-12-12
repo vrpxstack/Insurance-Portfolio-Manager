@@ -94,7 +94,7 @@
 
 <div class="modal-backdrop hidden" id="detailModal">
 <div class="modal detail-modal">
-  <div class="modal-head"><div><div class="eyebrow" id="detailCategory">POLICY DETAILS</div><h2 id="detailTitle">Policy</h2><div class="muted" id="detailNumber"></div></div><button class="icon-btn" id="closeDetail">×</button></div>
+  <div class="modal-head"><div><div class="eyebrow" id="detailCategory">POLICY DETAILS</div><h2 id="detailTitle">Policy</h2><div class="muted" id="detailNumber"></div></div><div class="detail-head-actions"><button class="btn danger-btn" id="deletePolicyBtn">Delete permanently</button><button class="icon-btn" id="closeDetail" aria-label="Close policy details">×</button></div></div>
   <div class="detail-layout">
     <div class="detail-main">
       <div class="detail-summary" id="detailSummary"></div>
@@ -105,7 +105,7 @@
     </div>
     <aside class="pdf-pane"><div class="pdf-head"><b>Document viewer</b><span id="pdfFilename">Select a PDF</span></div><iframe id="pdfFrame" title="Policy PDF viewer"></iframe><div class="pdf-empty" id="pdfEmpty"><div>▤</div><b>Policy document viewer</b><span>Choose a PDF from the Documents tab.</span></div></aside>
   </div>
-  <div class="detail-footer"><button class="btn danger-btn" id="deletePolicyBtn">Delete permanently</button><button class="btn light" id="archiveBtn">Archive policy</button><button class="btn light" id="editFromDetail">Edit policy</button><button type="button" class="btn primary" id="uploadDocBtn">＋ Upload PDF</button><input type="file" id="docUpload" multiple hidden aria-label="Select policy PDF or supporting documents"><span class="upload-status" id="uploadStatus" aria-live="polite"></span></div>
+  <div class="detail-footer"><button class="btn light" id="archiveBtn">Archive policy</button><button class="btn light" id="editFromDetail">Edit policy</button><button type="button" class="btn primary" id="uploadDocBtn">＋ Upload PDF</button><input type="file" id="docUpload" multiple hidden aria-label="Select policy PDF or supporting documents"><span class="upload-status" id="uploadStatus" aria-live="polite"></span></div>
 </div></div>
 <div class="modal-backdrop hidden" id="dataDirModal"><div class="modal"><div class="modal-head"><div><div class="eyebrow">APPLICATION STORAGE</div><h2>Data directory</h2></div><button class="icon-btn" id="closeDataDir">×</button></div><div class="form-section"><p class="hint">Policy records, uploaded documents, exports and backups are stored in this folder. Choose an empty folder outside the application directory. Existing data will be copied and retained at its current location.</p><label class="path-label" for="dataDirPath">Folder path</label><input class="path-input" id="dataDirPath" placeholder="C:\\Users\\You\\Documents\\Insurance Data"><p class="hint" id="dataDirCurrent"></p></div><div class="modal-actions"><button class="btn light" id="cancelDataDir">Cancel</button><button class="btn primary" id="saveDataDir">Copy data and use folder</button></div></div></div>
 <div class="toast" id="toast"></div>
